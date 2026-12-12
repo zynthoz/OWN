@@ -1,0 +1,10 @@
+{
+  "description": "Helps programming students build and verify coding skills with guided assignments, Socratic hints, knowledge-gap remediation, and personalized blind-spot reviews.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

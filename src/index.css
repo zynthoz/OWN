@@ -1,0 +1,62 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html {
+    background: #0f0f0f;
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-width: 1180px;
+    background: #0f0f0f;
+    font-family: "Geist", sans-serif;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  ::selection {
+    background: rgba(139, 92, 246, 0.35);
+  }
+
+  * {
+    scrollbar-color: #343434 transparent;
+    scrollbar-width: thin;
+  }
+}
+
+@keyframes subtle-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.own-monaco-focus-line {
+  background: rgba(139, 92, 246, 0.14);
+  border-left: 2px solid #8b5cf6;
+}
+
+.own-monaco-error-line {
+  background: rgba(239, 68, 68, 0.14);
+  border-left: 2px solid #f43f5e;
+}
+
+.own-monaco-inline-tag {
+  color: #c4b5fd !important;
+  font-size: 11px !important;
+  font-style: italic;
+  opacity: 0.9;
+}
