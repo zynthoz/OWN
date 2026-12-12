@@ -96,10 +96,11 @@ export function WorkspaceView({
     isPyodideReady() ? "ready" : "idle",
   );
 
-  // Walkthrough state (Predict -> Observe -> Investigate -> Explain -> Repair)
+  // Walkthrough state (optional deep trace; never forcibly locks the editor on Fail #1)
   const [walkthroughPhase, setWalkthroughPhase] = useState<WalkthroughPhase>("predict");
   const [traceIndex, setTraceIndex] = useState(0);
   const [attemptsByStep, setAttemptsByStep] = useState<Record<number, number>>({});
+  const [ranOnStep, setRanOnStep] = useState<Record<number, boolean>>({});
   const [currentGuideLevel, setCurrentGuideLevel] = useState<0 | 1 | 2 | 3>(0);
   const [maxGuideLevelUsed, setMaxGuideLevelUsed] = useState<0 | 1 | 2 | 3>(0);
 
@@ -142,6 +143,7 @@ export function WorkspaceView({
     setWalkthroughPhase("predict");
     setTraceIndex(0);
     setAttemptsByStep({});
+    setRanOnStep({});
     setMaxGuideLevelUsed(0);
     setSelfExplainState("idle");
     setDissectSession(null);
@@ -161,33 +163,14 @@ export function WorkspaceView({
 
   const activeStep = assignment.steps[activeStepIndex] ?? assignment.steps[0];
 
-  // Adaptive Progressive Guidance: compute recommended starting level from evidence
+  // Adaptive Progressive Guidance: start at Level 0 by default; adapt live as evidence accumulates
   const confirmedBlindSpots = blindSpots.filter((b) => b.state === "confirmed");
-  const { recommendedGuideLevel, recommendedGuideReason } = (() => {
-    if (guideMode === "light") {
-      return { recommendedGuideLevel: 0 as const, recommendedGuideReason: undefined };
-    }
-    const syntaxConfirmed = confirmedBlindSpots.some((b) => b.category === "syntax");
-    if (syntaxConfirmed) {
-      return {
-        recommendedGuideLevel: 2 as const,
-        recommendedGuideReason: "Adapted to Level 2 (syntax pattern) based on recent syntax checks",
-      };
-    }
-    if (confirmedBlindSpots.length >= 2) {
-      return {
-        recommendedGuideLevel: 1 as const,
-        recommendedGuideReason: "Adapted to Level 1 (plain-English plan) based on confirmed gaps",
-      };
-    }
+  const recommendedGuideLevel: 0 | 1 | 2 | 3 = (() => {
+    if (guideMode === "light") return 0;
+    if (confirmedBlindSpots.some((b) => b.category === "syntax")) return 2;
     const { independentSolves, assistedSolves } = learningProfile.independence;
-    if (assistedSolves >= 3 && assistedSolves > independentSolves * 2) {
-      return {
-        recommendedGuideLevel: 1 as const,
-        recommendedGuideReason: "Started at Level 1 — lower to 0 anytime for full independence",
-      };
-    }
-    return { recommendedGuideLevel: 0 as const, recommendedGuideReason: undefined };
+    if (assistedSolves >= 3 && assistedSolves > independentSolves * 2) return 1;
+    return 0;
   })();
 
   const targetEditLine = (() => {
@@ -195,9 +178,15 @@ export function WorkspaceView({
     const regionIdx = lines.findIndex((l) => activeStep.codeRegionPattern.test(l));
     if (regionIdx >= 0) {
       const todoOffset = lines
-        .slice(regionIdx, regionIdx + 10)
+        .slice(regionIdx, regionIdx + 12)
         .findIndex((l) => /# your code here|\bpass\b/.test(l));
-      return todoOffset >= 0 ? regionIdx + todoOffset + 1 : regionIdx + 1;
+      if (todoOffset >= 0) return regionIdx + todoOffset + 1;
+      // On Step 2+ (after `# your code here` is replaced), point inside the method body (after `return`)
+      const returnOffset = lines
+        .slice(regionIdx, regionIdx + 12)
+        .findIndex((l) => /\breturn\b/.test(l));
+      if (returnOffset >= 0) return regionIdx + returnOffset + 1;
+      return Math.min(lines.length, regionIdx + 2);
     }
     return 1;
   })();
@@ -234,6 +223,7 @@ export function WorkspaceView({
       }
 
       const passedNow = isStepPassed(activeStepIndex, res);
+      setRanOnStep((prev) => ({ ...prev, [activeStepIndex]: true }));
       onRecordRunMetric(passedNow, currentGuideLevel > 0);
 
       if (passedNow) {
@@ -243,9 +233,9 @@ export function WorkspaceView({
         const nextAttempts = (attemptsByStep[activeStepIndex] ?? 0) + 1;
         setAttemptsByStep((prev) => ({ ...prev, [activeStepIndex]: nextAttempts }));
         setTraceIndex(res.divergence.divergenceFrameIndex);
-        setWalkthroughPhase("predict");
-        if (guideMode === "on" || panelMode === "walkthrough") {
-          setPanelMode("walkthrough");
+        // Stay on TaskCard with progressive in-place help (never trap student in a 5-screen wizard)
+        if (panelMode === "walkthrough") {
+          setWalkthroughPhase("predict");
         }
       }
       return res;
@@ -796,27 +786,20 @@ export function WorkspaceView({
                 assignment={assignment}
                 stepIndex={activeStepIndex}
                 execution={execution}
-                guideMode={guideMode}
-                onToggleGuideMode={onToggleGuideMode}
+                hasRunThisStep={Boolean(ranOnStep[activeStepIndex])}
+                attemptsOnStep={attemptsByStep[activeStepIndex] ?? 0}
+                divergence={execution?.divergence ?? null}
                 stepPassed={currentStepPassed}
+                solvedCleanly={(attemptsByStep[activeStepIndex] ?? 0) === 0 && currentGuideLevel === 0}
                 selfExplainState={selfExplainState}
                 selectedLine={selectedLine}
                 targetEditLine={targetEditLine}
                 onFocusEditLine={() => setSelectedLine(targetEditLine)}
                 recommendedGuideLevel={recommendedGuideLevel}
-                recommendedGuideReason={recommendedGuideReason}
                 onGuideLevelChange={(lvl) => {
                   setCurrentGuideLevel(lvl);
                   setMaxGuideLevelUsed((prev) => (lvl > prev ? lvl : prev));
                 }}
-                prerequisiteDone={prerequisiteDone}
-                onCompletePrerequisite={(correct) =>
-                  onCompletePrerequisite(
-                    assignment.id,
-                    correct,
-                    assignment.prerequisiteCheck?.blindSpotId,
-                  )
-                }
                 onStartSelfExplain={() => {
                   setSelectedLine(null);
                   setSelfExplainState("selecting");
@@ -829,7 +812,6 @@ export function WorkspaceView({
                 }}
                 onStartOwnershipGate={() => void startOwnershipGate()}
                 allStepsPassed={allStepsPassed}
-                hasFailure={Boolean(execution?.divergence && !currentStepPassed)}
                 onOpenWalkthrough={() => {
                   setWalkthroughPhase("predict");
                   setPanelMode("walkthrough");

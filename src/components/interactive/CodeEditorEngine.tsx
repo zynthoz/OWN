@@ -129,7 +129,7 @@ export function CodeEditorEngine({
   hideConsole = false,
 }: CodeEditorEngineProps) {
   const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1 });
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<BottomTab>("checks");
 
   // Interactive Python REPL terminal state
@@ -240,6 +240,10 @@ export function CodeEditorEngine({
     if (overlay.selectedLine && !isInteractiveOverlay) {
       ed.revealLineInCenter(overlay.selectedLine);
       ed.setPosition({ lineNumber: overlay.selectedLine, column: 1 });
+    } else if (inlineErrorLine && !isInteractiveOverlay) {
+      ed.revealLineInCenter(inlineErrorLine);
+    } else if (overlay.diagnosticTag?.line && !isInteractiveOverlay) {
+      ed.revealLineInCenter(overlay.diagnosticTag.line);
     }
 
     if (!decorationsRef.current) {
@@ -491,14 +495,14 @@ export function CodeEditorEngine({
         </div>
       )}
 
-      {/* Inline error lens banner pinned at top of editor */}
+      {/* Inline error lens banner pinned at top of editor (warm coral/amber so errors never blend with purple CTAs) */}
       {!isInteractiveOverlay && inlineErrorMsg && (
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#523a80] bg-[#1f1730] px-4 py-2.5 text-[13px] text-[#e2d4ff]">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#6e2a39] bg-[#261419] px-4 py-2.5 text-[13px] text-[#fecdd3]">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => inlineErrorLine && jumpToLine(inlineErrorLine)}
-              className="rounded bg-[#8b5cf6] px-2 py-0.5 font-mono text-[11px] font-semibold text-white hover:bg-[#7c3aed]"
+              className="rounded bg-[#e11d48] px-2 py-0.5 font-mono text-[11px] font-semibold text-white hover:bg-[#f43f5e]"
             >
               {inlineErrorLine ? `Line ${inlineErrorLine}` : "Issue"}
             </button>
@@ -508,7 +512,7 @@ export function CodeEditorEngine({
             <button
               type="button"
               onClick={overlay.inlineError.onAsk}
-              className="shrink-0 rounded border border-[#6b4eb0] bg-[#2a1f42] px-3 py-1 font-sans text-[11px] font-medium text-white hover:border-[#a78bfa]"
+              className="shrink-0 rounded border border-[#7a3344] bg-[#361a21] px-3 py-1 font-sans text-[11px] font-medium text-white hover:border-[#fb7185]"
             >
               Ask about this
             </button>
@@ -669,7 +673,7 @@ export function CodeEditorEngine({
                     className={`rounded px-1.5 py-0.5 text-[9px] ${
                       passedCurrentCount === totalCurrentCount && totalCurrentCount > 0
                         ? "bg-[#16301f] text-[#5ed47d]"
-                        : "bg-[#251c38] text-[#d8b4fe]"
+                        : "bg-[#381d25] text-[#fda4af]"
                     }`}
                   >
                     {passedCurrentCount}/{totalCurrentCount}
@@ -744,7 +748,9 @@ export function CodeEditorEngine({
               {/* TAB 1: CHECKS */}
               {activeTab === "checks" && (
                 <div className="space-y-1.5">
-                  {!execution ? (
+                  {pyodideStatus === "loading" ? (
+                    <p className="text-[#e5a83c]">Loading Python 3.12 runtime...</p>
+                  ) : !execution ? (
                     <p className="text-[#777]">
                       Write your solution and click <strong className="text-[#eee]">Run</strong> to
                       execute Python 3.12 unit tests.
@@ -765,14 +771,14 @@ export function CodeEditorEngine({
                                 ? "text-[#666]"
                                 : t.passed
                                   ? "text-[#4ade80]"
-                                  : "text-[#c4b5fd]"
+                                  : "text-[#fb7185]"
                             }`}
                           >
                             {isFuture ? "LATER" : t.passed ? "PASS" : "FAIL"}
                           </span>
                           <span className="text-[#ddd]">{t.label}</span>
                           {!isFuture && !t.passed && t.plainError && (
-                            <span className="truncate text-[11px] text-[#a78bfa]">
+                            <span className="truncate text-[11px] text-[#fda4af]">
                               — {t.plainError}
                             </span>
                           )}

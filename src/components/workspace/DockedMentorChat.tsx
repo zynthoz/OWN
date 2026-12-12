@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Assignment, MentorAssistanceLevel } from "../../types/own";
 import { askSocraticMentor } from "../../services/aiService";
 import { Icon } from "../icons";
+import { InlineCodeText } from "../InlineCodeText";
 
 interface DockedMentorChatProps {
   assignment: Assignment;
@@ -130,8 +131,8 @@ export function DockedMentorChat({
       {expanded && (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#251f36] px-4 py-3">
-            <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[.1em] text-[#a78bfa]">
-              <Icon name="spark" size={13} /> {LEVEL_LABELS[policyLevel]}
+            <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[.1em] text-[#a78bfa]">
+              <Icon name="spark" size={13} /> AI Mentor
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -228,15 +229,15 @@ export function DockedMentorChat({
                         : "mr-4 border border-[#3d2e63] bg-[#1e1730] text-[#e4daf7]"
                     }`}
                   >
-                    {t.level && (
+                    {t.role === "assistant" && (
                       <span className="mb-1.5 flex items-center justify-between font-mono text-[10px] uppercase text-[#a78bfa]">
-                        <span>{LEVEL_LABELS[t.level]}</span>
+                        <span>OWN Mentor</span>
                         <span className="text-[#7c7296]">
-                          {t.source === "llm" ? "Gemini AI" : "Local fallback"}
+                          {t.source === "llm" ? "Gemini AI" : "Offline helper"}
                         </span>
                       </span>
                     )}
-                    {renderInlineMarkdown(t.text)}
+                    <InlineCodeText text={t.text} />
                   </div>
                 ))}
                 {loading && (

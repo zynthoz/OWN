@@ -42,8 +42,8 @@ export function ParsonsFallback({ config, onSolved }: ParsonsFallbackProps) {
   return (
     <div className="rounded-xl border border-[#4a3a1e] bg-[#1d1810] p-3.5">
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[9px] font-semibold uppercase tracking-[.12em] text-[#e5a83c]">
-          PARSONS SCAFFOLD · REORDER LINES (0 TOKENS)
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[.12em] text-[#e5a83c]">
+          PRACTICE · PUT THE LINES IN ORDER
         </span>
         {pickedIds.length > 0 && (
           <button
